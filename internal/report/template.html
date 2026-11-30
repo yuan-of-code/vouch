@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>{{.Repo}} · dark code report · vouch</title>
+<style>
+  :root{
+    --bg:#08090d; --panel:#11131b; --panel2:#0d0f16; --line:#202433;
+    --text:#e8eaf2; --muted:#8b91a7; --faint:#5c6278;
+    --ai:#ff5d73; --ai-dim:#7a2a37; --human:#4ade80;
+    --accent:#8b7bff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text)}
+  body{
+    font:14px/1.5 ui-sans-serif,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(1000px 500px at 15% -10%, rgba(139,123,255,.14), transparent 60%),
+      radial-gradient(900px 500px at 95% 0%, rgba(255,93,115,.10), transparent 55%),
+      var(--bg);
+    min-height:100vh;
+  }
+  .page{max-width:1120px;margin:0 auto;padding:28px 28px 64px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.4px;font-size:15px}
+  .brand .dot{width:9px;height:9px;border-radius:2px;background:linear-gradient(135deg,var(--ai),var(--accent));box-shadow:0 0 18px rgba(255,93,115,.55)}
+  .meta{color:var(--muted);font-size:12.5px;font-family:ui-monospace,Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meta .sep{color:var(--faint);margin:0 6px}
+  .stamp{color:var(--faint);font-size:12px;font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
+
+  .hero{padding:52px 0 34px}
+  .eyebrow{color:var(--muted);font-size:11.5px;letter-spacing:.22em;text-transform:uppercase;margin-bottom:10px}
+  .big{font-size:clamp(64px,12vw,128px);line-height:.95;font-weight:800;letter-spacing:-.04em;
+       background:linear-gradient(180deg,#fff 10%,#ffb3bd 55%,var(--ai) 100%);
+       -webkit-background-clip:text;background-clip:text;color:transparent}
+  .biglabel{color:#cfd3e2;font-size:16px;margin-top:8px}
+  .split{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--human);margin-top:26px;border:1px solid var(--line)}
+  .split .seg.ai{background:linear-gradient(90deg,var(--ai),#ff8a9a);height:100%}
+  .legend{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;margin-top:10px;flex-wrap:wrap}
+  .k{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .k.ai{background:var(--ai)} .k.human{background:var(--human)}
+
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:8px 0 40px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px}
+  .card .n{font-size:26px;font-weight:700;letter-spacing:-.02em;font-family:ui-monospace,Consolas,monospace}
+  .card .l{color:var(--muted);font-size:12px;margin-top:2px}
+  .card .s{color:var(--faint);font-size:11.5px;margin-top:6px}
+
+  h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 12px}
+  .panel{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:18px 18px 8px;margin-bottom:26px}
+  table{width:100%;border-collapse:collapse}
+  th{color:var(--faint);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;text-align:right;padding:0 8px 10px}
+  th:first-child{text-align:left}
+  td{padding:9px 8px;border-top:1px solid var(--line);font-size:12.5px;text-align:right;font-family:ui-monospace,Consolas,monospace;color:#c7cbdb}
+  td:first-child{text-align:left;font-family:inherit;color:var(--text);max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar{height:6px;border-radius:99px;background:#1b1f2c;overflow:hidden;min-width:90px}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--ai-dim),var(--ai));border-radius:99px}
+  td.barcell{width:170px}
+  .pct{color:var(--ai);font-weight:600}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:flex;align-items:center;gap:8px;background:#151826;border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:12px;color:#d6d9e6}
+  .chip b{color:var(--ai);font-family:ui-monospace,Consolas,monospace}
+  .chip span{color:var(--faint);font-size:11.5px}
+
+  .commit{display:grid;grid-template-columns:76px 92px 1fr;gap:12px;padding:10px 4px;border-top:1px solid var(--line);font-size:12.5px;align-items:center}
+  .commit:first-of-type{border-top:0}
+  .sha{font-family:ui-monospace,Consolas,monospace;color:var(--faint)}
+  .agent{color:var(--accent);font-size:11.5px;font-weight:600}
+  .subject{color:#c7cbdb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .note{color:var(--faint);font-size:12px;line-height:1.7;border-top:1px solid var(--line);padding-top:18px;margin-top:34px}
+  .note b{color:var(--muted);font-weight:600}
+  .warn{display:inline-block;margin:0 0 18px;padding:8px 12px;border-radius:10px;background:#241519;border:1px solid #4a2330;color:#ffb3bd;font-size:12px}
+  @media (max-width:820px){
+    .grid{grid-template-columns:repeat(2,1fr)}
+    .commit{grid-template-columns:70px 1fr}
+    .commit .agent{grid-column:1}
+    .page{padding:20px 16px 48px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="top">
+    <div class="brand"><span class="dot"></span>vouch</div>
+    <div class="meta">{{.Repo}}<span class="sep">/</span>{{.Branch}}<span class="sep">/</span>{{.Head}}</div>
+    <div class="stamp">{{.Generated}}</div>
+  </div>
+
+  <section class="hero">
+    <div class="eyebrow">Dark code census</div>
+    <div class="big">{{.AIPercent}}</div>
+    <div class="biglabel">of tracked lines are owned by agent commits and were never rewritten by a human.</div>
+    <div class="split"><div class="seg ai" style="width: {{.AIWidth}}"></div></div>
+    <div class="legend">
+      <span><span class="k ai"></span>agent-owned {{.AILines}} lines</span>
+      <span><span class="k human"></span>human {{.HumanLines}} lines</span>
+    </div>
+  </section>
+
+  {{if .Truncated}}<div class="warn">History window reached — older commits were not classified. Re-run with a higher log limit for exact numbers.</div>{{end}}
+
+  <section class="grid">
+    <div class="card"><div class="n">{{.AICommits}}</div><div class="l">agent commits</div><div class="s">{{.CommitPercent}} of {{.TotalCommits}} commits</div></div>
+    <div class="card"><div class="n">{{.TotalLines}}</div><div class="l">lines inspected</div><div class="s">{{.FilesScanned}} files</div></div>
+    <div class="card"><div class="n">{{.AgentCount}}</div><div class="l">agents detected</div><div class="s">{{.FilesSkipped}} files skipped</div></div>
+    <div class="card"><div class="n">{{.Head}}</div><div class="l">HEAD</div><div class="s">report v{{.Version}}</div></div>
+  </section>
+
+  <div class="panel">
+    <h2>Where agent code accumulates</h2>
+    <table>
+      <thead><tr><th>Directory</th><th>Files</th><th>Lines</th><th>Agent lines</th><th>Share</th><th class="barcell"></th></tr></thead>
+      <tbody>
+      {{range .Dirs}}
+        <tr>
+          <td>{{.Name}}</td>
+          <td>{{.Files}}</td>
+          <td>{{.Lines}}</td>
+          <td>{{.AILines}}</td>
+          <td class="pct">{{.Percent}}</td>
+          <td class="barcell"><div class="bar"><i style="width: {{.Width}}"></i></div></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Top files by agent-owned lines</h2>
+    <table>
+      <thead><tr><th>File</th><th>Lines</th><th>Agent lines</th><th>Share</th><th class="barcell"></th></tr></thead>
+      <tbody>
+      {{range .Files}}
+        <tr>
+          <td title="{{.Path}}">{{.Path}}</td>
+          <td>{{.Lines}}</td>
+          <td>{{.AILines}}</td>
+          <td class="pct">{{.Percent}}</td>
+          <td class="barcell"><div class="bar"><i style="width: {{.Width}}"></i></div></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Who wrote the agent code</h2>
+    <div class="chips">
+      {{range .Agents}}
+      <div class="chip"><b>{{.Name}}</b> {{.Lines}} lines <span>{{.Commits}} commits · {{.Percent}}</span></div>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Recent agent commits</h2>
+    {{range .Recent}}
+    <div class="commit">
+      <div class="sha">{{.SHA}}</div>
+      <div class="agent">{{.Agent}}</div>
+      <div class="subject">{{.Subject}}</div>
+    </div>
+    {{end}}
+  </div>
+
+  <div class="note">
+    <b>Method.</b> Ownership is derived from <code>git blame</code> over the tracked tree at HEAD, joined with commit
+    provenance from author identity and explicit trailers (<code>Co-authored-by</code>, <code>Generated with</code>, bot
+    identities). v{{.Version}} measures <b>ownership only</b>: a line is "agent-owned" while no human commit has
+    rewritten it. It does not yet claim that a human read or verified it — review events, mutation testing and the
+    comprehension gate land in the next milestones. No network calls, nothing uploaded.
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# binaries
+/vouch
+/vouch.exe
+/dist/
+
+# generated reports
+vouch-report.html
+dark-code.html
+
+# test artifacts
+*.test
+*.out
