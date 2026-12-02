@@ -16,7 +16,7 @@ import (
 	"github.com/yuan-of-code/vouch/internal/scan"
 )
 
-const version = "0.1.2"
+const version = "0.1.3"
 
 // valueFlags are the flags that consume the following argument.
 var valueFlags = map[string]bool{
@@ -422,6 +422,10 @@ func printSummary(s *scan.Stats) {
 	}
 	if s.Truncated {
 		fmt.Printf("\n  note      history window reached; raise --log-limit for exact numbers\n")
+	}
+	if s.Shallow {
+		fmt.Printf("\n  warning   shallow clone detected: history and blame are incomplete\n")
+		fmt.Printf("            run `git fetch --unshallow` (or actions/checkout with fetch-depth: 0)\n")
 	}
 }
 

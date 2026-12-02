@@ -34,6 +34,7 @@ type View struct {
 	FilesSkipped  string
 	AgentCount    int
 	Truncated     bool
+	Shallow       bool
 	Critical      string
 	Dirs          []DirRow
 	Files         []FileRow
@@ -89,6 +90,7 @@ func Render(stats *scan.Stats, version string) ([]byte, error) {
 		FilesSkipped:  commas(stats.FilesSkipped),
 		AgentCount:    len(stats.Agents),
 		Truncated:     stats.Truncated,
+		Shallow:       stats.Shallow,
 	}
 	if stats.CriticalLines > 0 {
 		v.Critical = fmt.Sprintf("%.1f%% of critical-path lines are agent-owned (%s of %s)",

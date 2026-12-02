@@ -34,6 +34,13 @@ runs:
         go-version: "1.24"
         cache: false
 
+    - name: Check git history
+      shell: bash
+      run: |
+        if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+          echo "::warning title=vouch::Shallow clone detected. Add 'fetch-depth: 0' to actions/checkout for accurate results."
+        fi
+
     - name: Build vouch
       shell: bash
       run: |
@@ -70,12 +77,16 @@ runs:
           const critical = s.critical_lines > 0
             ? `\n- critical paths: **${(s.critical_ai_lines / s.critical_lines * 100).toFixed(1)}%** agent-owned (${s.critical_ai_lines} of ${s.critical_lines} lines)`
             : '';
+          const shallow = s.shallow
+            ? '\n\n> ⚠️ shallow clone — history is incomplete. Set `fetch-depth: 0` on `actions/checkout`.'
+            : '';
           const body = [
             marker,
             '### vouch report',
             '',
             `- **agent-owned lines: ${pct}%** (${s.ai_lines} of ${s.total_lines})`,
             `- agent commits: **${s.ai_commits} / ${s.total_commits}**${critical}`,
+            shallow,
             '',
             '<sub>git blame + explicit provenance · no uploads · [vouch](https://github.com/yuan-of-code/vouch)</sub>',
           ].join('\n');

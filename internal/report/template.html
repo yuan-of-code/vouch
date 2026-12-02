@@ -104,6 +104,7 @@
     {{if .Critical}}<div class="crit">{{.Critical}}</div>{{end}}
   </section>
 
+  {{if .Shallow}}<div class="warn">Shallow clone detected — history and blame are incomplete. Use <code>git fetch --unshallow</code> or <code>fetch-depth: 0</code>.</div>{{end}}
   {{if .Truncated}}<div class="warn">History window reached — older commits were not classified. Re-run with a higher log limit for exact numbers.</div>{{end}}
 
   <section class="grid">

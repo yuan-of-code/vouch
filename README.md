@@ -172,10 +172,14 @@ permissions:
 
 steps:
   - uses: actions/checkout@v4
-  - uses: yuan-of-code/vouch@v0.1.2
+    with:
+      fetch-depth: 0
+  - uses: yuan-of-code/vouch@v0.1.3
     with:
       comment: true
 ```
+
+`fetch-depth: 0` is required: with a shallow clone, `git blame` cannot see history and every line looks human. The action prints a warning when it detects one.
 
 The action builds vouch, prints the summary, uploads `vouch-report.html` as the `vouch-report` artifact, and keeps a single sticky comment on pull requests with the current numbers.
 

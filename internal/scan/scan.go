@@ -110,6 +110,7 @@ type Stats struct {
 	TopFiles        []FileStat  `json:"top_files"`
 	RecentAI        []Commit    `json:"recent_ai_commits"`
 	Truncated       bool        `json:"truncated"`
+	Shallow         bool        `json:"shallow"`
 }
 
 // AIPercent returns the share of currently tracked lines owned by AI commits.
@@ -195,6 +196,9 @@ func Scan(dir string, opts Options) (*Stats, error) {
 		FilesScanned: scanned,
 		FilesSkipped: skipped,
 		Truncated:    truncated,
+	}
+	if shallow, err := gitx.Run(root, "rev-parse", "--is-shallow-repository"); err == nil {
+		stats.Shallow = strings.TrimSpace(string(shallow)) == "true"
 	}
 
 	agentLines := map[string]int{}
