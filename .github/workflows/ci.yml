@@ -24,3 +24,11 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test ./...
+
+  action-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          path: .
