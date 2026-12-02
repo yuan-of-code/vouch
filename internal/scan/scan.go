@@ -313,9 +313,9 @@ func detectAgent(author, email, body string) string {
 		}
 	}
 
-	if strings.Contains(identity, "[bot]") {
-		return "Bot"
-	}
+	// Automation bots (renovate, dependabot, github-actions, release bots) are
+	// not coding agents. Counting them as agent-authored would inflate the
+	// metric and slander dependency updates, so they are left out on purpose.
 	return ""
 }
 

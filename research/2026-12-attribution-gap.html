@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>The attribution gap · vouch research note 01</title>
+<style>
+  :root{
+    --bg:#08090d; --panel:#11131b; --panel2:#0d0f16; --line:#202433;
+    --text:#e8eaf2; --muted:#8b91a7; --faint:#5c6278;
+    --agent:#ff5d73; --bot:#8b7bff; --other:#2b3040; --human:#4ade80;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text)}
+  body{
+    font:15px/1.65 ui-sans-serif,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(1100px 560px at 12% -8%, rgba(139,123,255,.16), transparent 60%),
+      radial-gradient(900px 500px at 96% 2%, rgba(255,93,115,.10), transparent 55%),
+      var(--bg);
+  }
+  .page{max-width:1040px;margin:0 auto;padding:30px 28px 80px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:22px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .brand{display:flex;gap:9px;align-items:center;font-weight:700;color:var(--text);letter-spacing:.3px}
+  .brand .dot{width:9px;height:9px;border-radius:2px;background:linear-gradient(135deg,var(--agent),var(--bot));box-shadow:0 0 18px rgba(255,93,115,.5)}
+  .top .right{font-family:ui-monospace,Consolas,monospace;color:var(--faint);white-space:nowrap}
+
+  .hero{padding:64px 0 26px;max-width:860px}
+  .eyebrow{color:var(--bot);font-size:11.5px;letter-spacing:.22em;text-transform:uppercase;margin-bottom:14px}
+  h1{font-size:clamp(42px,7vw,76px);line-height:1.02;letter-spacing:-.035em;margin:0 0 20px;font-weight:800;
+     background:linear-gradient(180deg,#fff 15%,#ffc2ca 60%,var(--agent) 100%);
+     -webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{color:#c3c8d8;font-size:17px;max-width:760px}
+  .lede b{color:#fff}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:34px 0 12px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .stat .n{font-size:30px;font-weight:750;letter-spacing:-.03em;font-family:ui-monospace,Consolas,monospace}
+  .stat .n.red{color:var(--agent)} .stat .n.purple{color:var(--bot)}
+  .stat .l{color:var(--muted);font-size:12px;margin-top:3px}
+  .stat .s{color:var(--faint);font-size:11.5px;margin-top:8px}
+
+  section{margin-top:54px}
+  h2{font-size:13px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px}
+  .sub{color:var(--faint);font-size:13px;margin:0 0 18px}
+
+  .panel{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:20px 20px 14px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-bottom:16px}
+  .k{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:middle}
+  .k.a{background:var(--agent)} .k.b{background:var(--bot)} .k.o{background:var(--other)}
+
+  .head,.row{display:grid;grid-template-columns:230px 44px minmax(120px,1fr) 54px 54px;gap:12px;align-items:center}
+  .head{color:var(--faint);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;padding:0 0 8px}
+  .head .r,.row .r{text-align:right}
+  .row{padding:8px 0;border-top:1px solid var(--line)}
+  .repo{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .repo span{color:var(--faint);font-family:ui-monospace,Consolas,monospace;font-size:11px}
+  .n{color:var(--faint);font-family:ui-monospace,Consolas,monospace;font-size:11.5px;text-align:right}
+  .stack{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--other);border:1px solid #1b1f2c}
+  .stack i{display:block;height:100%}
+  .stack .a{background:var(--agent)}
+  .stack .b{background:var(--bot)}
+  .pct{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;text-align:right}
+  .pct.a{color:var(--agent);font-weight:600}
+  .pct.b{color:#a99cff}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .cohort{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+  .cohort .tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+  .cohort .big{font-size:56px;font-weight:800;letter-spacing:-.04em;line-height:1;margin:10px 0 4px;font-family:ui-monospace,Consolas,monospace}
+  .cohort.a .big{color:var(--agent)} .cohort.m .big{color:#c7cbdb}
+  .cohort .note{color:var(--muted);font-size:12.5px;margin-top:8px}
+
+  .cases{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .case{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+  .case .name{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#cfd3e2}
+  .case .big{font-size:52px;font-weight:800;letter-spacing:-.04em;line-height:1;margin:12px 0 2px}
+  .case.hi .big{color:var(--agent)} .case.lo .big{color:#8f96ad}
+  .case .lbl{color:var(--muted);font-size:12.5px}
+  .case .meta{color:var(--faint);font-size:11.5px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);line-height:1.7}
+
+  ol.findings{margin:0;padding-left:22px;color:#c3c8d8}
+  ol.findings li{margin:10px 0}
+  ol.findings b{color:#fff}
+  .ratio{color:var(--agent);font-family:ui-monospace,Consolas,monospace}
+
+  .method{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:22px;color:var(--muted);font-size:12.5px;line-height:1.75}
+  .method b{color:#d6d9e6}
+  .method ul{margin:8px 0 0;padding-left:18px}
+  .method li{margin:5px 0}
+  .method code{background:#171a25;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:11.5px;color:#cfd3e2}
+
+  .cta{margin-top:56px;border-top:1px solid var(--line);padding-top:28px;display:flex;justify-content:space-between;gap:20px;align-items:flex-end;flex-wrap:wrap}
+  .cta .t{font-size:22px;font-weight:700;letter-spacing:-.01em}
+  .cta .d{color:var(--muted);font-size:13px;margin-top:6px}
+  .cmd{background:#0b0d14;border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#cfd3e2}
+  .cmd span{color:var(--faint)}
+  footer{margin-top:40px;color:var(--faint);font-size:11.5px}
+
+  @media (max-width:760px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .two,.cases{grid-template-columns:1fr}
+    .head,.row{grid-template-columns:150px 36px 1fr 48px}
+    .head .botcol,.row .botcol{display:none}
+    .page{padding:22px 16px 60px}
+    .hero{padding:44px 0 20px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="top">
+    <div class="brand"><span class="dot"></span>vouch</div>
+    <div>Research note 01 · The attribution gap</div>
+    <div class="right">2026-12-02</div>
+  </div>
+
+  <div class="hero">
+    <div class="eyebrow">Who actually writes the code</div>
+    <h1>The attribution gap</h1>
+    <p class="lede">
+      We sampled <b>1,875 recent commits</b> across <b>20 popular repositories</b>. Only
+      <b>8.9%</b> carry any explicit agent attribution. <b>26%</b> come from automation bots,
+      and <b>65%</b> carry no authorship signal at all. Agent-written code is growing faster
+      than our ability to see it.
+    </p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="n">1,875</div><div class="l">commits sampled</div><div class="s">20 repos · since 2026-01-01</div></div>
+    <div class="stat"><div class="n red">8.9%</div><div class="l">agent-attributed</div><div class="s">explicit identity or trailer</div></div>
+    <div class="stat"><div class="n purple">26%</div><div class="l">automation commits</div><div class="s">bots, dependency updates, CI</div></div>
+    <div class="stat"><div class="n">65%</div><div class="l">no signal</div><div class="s">authorship unknown</div></div>
+  </div>
+
+  <section>
+    <h2>Attribution by repository</h2>
+    <p class="sub">Share of the 100 most recent commits since 2026-01-01. Repositories with fewer than 50 recent commits are omitted from this chart.</p>
+    <div class="panel">
+      <div class="legend">
+        <span><span class="k a"></span>agent-attributed</span>
+        <span><span class="k b"></span>automation bot</span>
+        <span><span class="k o"></span>no signal</span>
+      </div>
+      <div class="head">
+        <div>Repository</div><div class="r">n</div><div></div>
+        <div class="r">agent</div><div class="r botcol">bot</div>
+      </div>
+
+      <div class="row"><div class="repo">modelcontextprotocol/servers</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:51%"></i><i class="b" style="width:2%"></i></div>
+        <div class="pct a">51.0%</div><div class="pct b botcol">2%</div></div>
+
+      <div class="row"><div class="repo">github/spec-kit</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:44%"></i><i class="b" style="width:1%"></i></div>
+        <div class="pct a">44.0%</div><div class="pct b botcol">1%</div></div>
+
+      <div class="row"><div class="repo">pmndrs/zustand</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:15%"></i><i class="b" style="width:2%"></i></div>
+        <div class="pct a">15.0%</div><div class="pct b botcol">2%</div></div>
+
+      <div class="row"><div class="repo">anthropics/anthropic-sdk-python</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:13%"></i><i class="b" style="width:80%"></i></div>
+        <div class="pct a">13.0%</div><div class="pct b botcol">80%</div></div>
+
+      <div class="row"><div class="repo">obra/superpowers</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:9%"></i></div>
+        <div class="pct a">9.0%</div><div class="pct b botcol">0%</div></div>
+
+      <div class="row"><div class="repo">colinhacks/zod</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:7%"></i></div>
+        <div class="pct a">7.0%</div><div class="pct b botcol">0%</div></div>
+
+      <div class="row"><div class="repo">sharkdp/bat</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:5%"></i></div>
+        <div class="pct a">5.0%</div><div class="pct b botcol">0%</div></div>
+
+      <div class="row"><div class="repo">vercel/ai</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:5%"></i><i class="b" style="width:38%"></i></div>
+        <div class="pct a">5.0%</div><div class="pct b botcol">38%</div></div>
+
+      <div class="row"><div class="repo">Textualize/rich</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:5%"></i></div>
+        <div class="pct a">5.0%</div><div class="pct b botcol">0%</div></div>
+
+      <div class="row"><div class="repo">expressjs/express</div><div class="n">81</div>
+        <div class="stack"><i class="a" style="width:4.9%"></i><i class="b" style="width:39.5%"></i></div>
+        <div class="pct a">4.9%</div><div class="pct b botcol">40%</div></div>
+
+      <div class="row"><div class="repo">honojs/hono</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:3%"></i><i class="b" style="width:31%"></i></div>
+        <div class="pct a">3.0%</div><div class="pct b botcol">31%</div></div>
+
+      <div class="row"><div class="repo">microsoft/playwright-mcp</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:3%"></i><i class="b" style="width:31%"></i></div>
+        <div class="pct a">3.0%</div><div class="pct b botcol">31%</div></div>
+
+      <div class="row"><div class="repo">shadcn-ui/ui</div><div class="n">100</div>
+        <div class="stack"><i class="a" style="width:1%"></i><i class="b" style="width:70%"></i></div>
+        <div class="pct a">1.0%</div><div class="pct b botcol">70%</div></div>
+
+      <div class="row"><div class="repo">fastapi/fastapi</div><div class="n">100</div>
+        <div class="stack"><i class="b" style="width:79%"></i></div>
+        <div class="pct a">0.0%</div><div class="pct b botcol">79%</div></div>
+
+      <div class="row"><div class="repo">junegunn/fzf</div><div class="n">100</div>
+        <div class="stack"><i class="b" style="width:8%"></i></div>
+        <div class="pct a">0.0%</div><div class="pct b botcol">8%</div></div>
+
+      <div class="row"><div class="repo">tiangolo/typer</div><div class="n">100</div>
+        <div class="stack"><i class="b" style="width:70%"></i></div>
+        <div class="pct a">0.0%</div><div class="pct b botcol">70%</div></div>
+
+      <div class="row"><div class="repo">openai/openai-python</div><div class="n">100</div>
+        <div class="stack"><i class="b" style="width:42%"></i></div>
+        <div class="pct a">0.0%</div><div class="pct b botcol">42%</div></div>
+
+      <div class="row"><div class="repo">sindresorhus/ky</div><div class="n">100</div>
+        <div class="stack"></div>
+        <div class="pct a">0.0%</div><div class="pct b botcol">0%</div></div>
+
+      <div class="row"><div class="repo">pallets/flask</div><div class="n">90</div>
+        <div class="stack"></div>
+        <div class="pct a">0.0%</div><div class="pct b botcol">0%</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Two speeds of adoption</h2>
+    <p class="sub">Repositories built around agent workflows disclose agent authorship an order of magnitude more often than mainstream projects.</p>
+    <div class="two">
+      <div class="cohort a">
+        <div class="tag">Agent-native projects · 7 repos</div>
+        <div class="big">17.9%</div>
+        <div class="note">125 of 700 sampled commits carry explicit agent attribution.</div>
+      </div>
+      <div class="cohort m">
+        <div class="tag">Mainstream projects · 13 repos</div>
+        <div class="big">3.5%</div>
+        <div class="note">41 of 1,175 sampled commits carry explicit agent attribution.</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What disclosure reveals</h2>
+    <p class="sub">Line-level ownership from two full scans with <code>vouch</code> 0.1 — every tracked line attributed by <code>git blame</code> and commit provenance.</p>
+    <div class="cases">
+      <div class="case hi">
+        <div class="name">obra/superpowers</div>
+        <div class="big">34.5%</div>
+        <div class="lbl">of 36,914 tracked lines are agent-owned</div>
+        <div class="meta">
+          661 commits · 88 agent-attributed (13.3%)<br>
+          Claude 10,555 lines · Cursor 2,177 lines<br>
+          Agent commits are <b>2.6×</b> larger than the average commit.
+        </div>
+      </div>
+      <div class="case lo">
+        <div class="name">unjs/ofetch</div>
+        <div class="big">0.5%</div>
+        <div class="lbl">of 7,091 tracked lines are agent-owned</div>
+        <div class="meta">
+          414 commits · 1 agent-attributed (0.2%)<br>
+          Copilot 34 lines<br>
+          Everything else: invisible by default.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What we take away</h2>
+    <ol class="findings">
+      <li><b>Attribution is bimodal.</b> Projects built around agents disclose <span class="ratio">5.1×</span> more agent authorship than mainstream projects. The gap is process, not usage.</li>
+      <li><b>Automation already outnumbers agents 2.9 : 1.</b> 487 bot commits vs 166 agent commits. "Who wrote this" was a problem before agents arrived.</li>
+      <li><b>65% of commits carry no authorship signal.</b> Absence of attribution is not absence of agents — it is absence of evidence. That is exactly the number vouch exists to make visible.</li>
+      <li><b>When disclosed, agent commits are large.</b> In the most agent-native repo we scanned, 13% of commits produced 35% of the lines.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Method &amp; limits</h2>
+    <div class="method">
+      <b>Sample.</b> 20 public repositories; the 100 most recent commits per repo since 2026-01-01 via the GitHub REST API, fetched 2026-12-02; 1,875 commits total. Repos with fewer than 100 commits in the window contribute what exists.
+      <ul>
+        <li><b>Agent attribution</b> requires an explicit signal: agent identity in the author login/email, a <code>Co-authored-by</code> trailer, <code>Generated with/by</code>, or 🤖.</li>
+        <li><b>Automation</b> is counted separately: GitHub <code>Bot</code> accounts, renovate, dependabot, github-actions and release bots. They are not coding agents.</li>
+        <li><b>Line ownership</b> was measured with <code>vouch scan</code>: <code>git blame</code> over the tracked tree joined with the same provenance rules.</li>
+        <li><b>Limits.</b> This measures <i>disclosure</i>, not total AI usage. Inline completions and editors that do not write trailers are invisible here. The window is recent, not full history. Login matching can miss unusual bot accounts.</li>
+      </ul>
+      Raw data: <code>research/attribution-scan.csv</code>.
+    </div>
+  </section>
+
+  <div class="cta">
+    <div>
+      <div class="t">You cannot review what you cannot see.</div>
+      <div class="d">vouch measures agent ownership locally, in one command, with no uploads.</div>
+    </div>
+    <div class="cmd"><span>$</span> go install github.com/yuan-of-code/vouch@latest<br><span>$</span> vouch report .</div>
+  </div>
+
+  <footer>
+    vouch · research note 01 · December 2026 · methodology and raw data included in the repository.
+  </footer>
+</div>
+</body>
+</html>
