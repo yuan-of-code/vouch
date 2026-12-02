@@ -39,6 +39,7 @@
   .split{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--human);margin-top:26px;border:1px solid var(--line)}
   .split .seg.ai{background:linear-gradient(90deg,var(--ai),#ff8a9a);height:100%}
   .legend{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;margin-top:10px;flex-wrap:wrap}
+  .crit{display:inline-block;margin-top:14px;padding:9px 13px;border-radius:10px;background:#1d1418;border:1px solid #4a2330;color:#ffb3bd;font-size:12.5px}
   .k{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
   .k.ai{background:var(--ai)} .k.human{background:var(--human)}
 
@@ -100,6 +101,7 @@
       <span><span class="k ai"></span>agent-owned {{.AILines}} lines</span>
       <span><span class="k human"></span>human {{.HumanLines}} lines</span>
     </div>
+    {{if .Critical}}<div class="crit">{{.Critical}}</div>{{end}}
   </section>
 
   {{if .Truncated}}<div class="warn">History window reached — older commits were not classified. Re-run with a higher log limit for exact numbers.</div>{{end}}

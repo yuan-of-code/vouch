@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/yuan-of-code/vouch/internal/config"
 	"github.com/yuan-of-code/vouch/internal/gitx"
 )
 
@@ -30,6 +31,31 @@ func DefaultOptions() Options {
 		MaxFileSize: 1024 * 1024,
 		LogLimit:    20000,
 	}
+}
+
+func resolveOptions(opts Options, cfg *config.Config) Options {
+	o := DefaultOptions()
+	if cfg != nil {
+		if cfg.MaxFiles > 0 {
+			o.MaxFiles = cfg.MaxFiles
+		}
+		if cfg.MaxFileSize > 0 {
+			o.MaxFileSize = cfg.MaxFileSize
+		}
+		if cfg.LogLimit > 0 {
+			o.LogLimit = cfg.LogLimit
+		}
+	}
+	if opts.MaxFiles > 0 {
+		o.MaxFiles = opts.MaxFiles
+	}
+	if opts.MaxFileSize > 0 {
+		o.MaxFileSize = opts.MaxFileSize
+	}
+	if opts.LogLimit > 0 {
+		o.LogLimit = opts.LogLimit
+	}
+	return o
 }
 
 // Commit is a single commit with its AI provenance classification.
@@ -67,21 +93,23 @@ type DirStat struct {
 
 // Stats is the full result of a scan.
 type Stats struct {
-	Repo         string      `json:"repo"`
-	Head         string      `json:"head"`
-	Branch       string      `json:"branch"`
-	GeneratedAt  time.Time   `json:"generated_at"`
-	TotalCommits int         `json:"total_commits"`
-	AICommits    int         `json:"ai_commits"`
-	TotalLines   int         `json:"total_lines"`
-	AILines      int         `json:"ai_lines"`
-	FilesScanned int         `json:"files_scanned"`
-	FilesSkipped int         `json:"files_skipped"`
-	Agents       []AgentStat `json:"agents"`
-	Dirs         []DirStat   `json:"dirs"`
-	TopFiles     []FileStat  `json:"top_files"`
-	RecentAI     []Commit    `json:"recent_ai_commits"`
-	Truncated    bool        `json:"truncated"`
+	Repo            string      `json:"repo"`
+	Head            string      `json:"head"`
+	Branch          string      `json:"branch"`
+	GeneratedAt     time.Time   `json:"generated_at"`
+	TotalCommits    int         `json:"total_commits"`
+	AICommits       int         `json:"ai_commits"`
+	TotalLines      int         `json:"total_lines"`
+	AILines         int         `json:"ai_lines"`
+	CriticalLines   int         `json:"critical_lines"`
+	CriticalAILines int         `json:"critical_ai_lines"`
+	FilesScanned    int         `json:"files_scanned"`
+	FilesSkipped    int         `json:"files_skipped"`
+	Agents          []AgentStat `json:"agents"`
+	Dirs            []DirStat   `json:"dirs"`
+	TopFiles        []FileStat  `json:"top_files"`
+	RecentAI        []Commit    `json:"recent_ai_commits"`
+	Truncated       bool        `json:"truncated"`
 }
 
 // AIPercent returns the share of currently tracked lines owned by AI commits.
@@ -106,9 +134,11 @@ func Scan(dir string, opts Options) (*Stats, error) {
 	if err != nil {
 		return nil, err
 	}
-	if opts.MaxFiles <= 0 {
-		opts = DefaultOptions()
+	cfg, err := config.Load(root)
+	if err != nil {
+		return nil, err
 	}
+	opts = resolveOptions(opts, cfg)
 
 	head, err := gitx.Run(root, "rev-parse", "--short", "HEAD")
 	if err != nil {
@@ -130,7 +160,7 @@ func Scan(dir string, opts Options) (*Stats, error) {
 		}
 	}
 
-	files, skipped := listFiles(root, opts)
+	files, skipped := listFiles(root, opts, cfg)
 	lineCounts, scanned, blameSkipped := blameFiles(root, files)
 	skipped += blameSkipped
 
@@ -180,6 +210,10 @@ func Scan(dir string, opts Options) (*Stats, error) {
 		}
 		stats.TotalLines += total
 		stats.AILines += ai
+		if cfg.IsCritical(file) {
+			stats.CriticalLines += total
+			stats.CriticalAILines += ai
+		}
 		fileStats = append(fileStats, FileStat{Path: file, Lines: total, AILines: ai})
 	}
 
@@ -347,7 +381,7 @@ type treeFile struct {
 	size int64
 }
 
-func listFiles(root string, opts Options) ([]treeFile, int) {
+func listFiles(root string, opts Options, cfg *config.Config) ([]treeFile, int) {
 	out, err := gitx.Run(root, "ls-tree", "-r", "-l", "-z", "HEAD")
 	if err != nil {
 		return nil, 0
@@ -364,6 +398,10 @@ func listFiles(root string, opts Options) ([]treeFile, int) {
 		}
 		meta := strings.Fields(string(record[:tab]))
 		name := string(record[tab+1:])
+		if cfg != nil && cfg.Ignored(name) {
+			skipped++
+			continue
+		}
 		if len(meta) < 4 || meta[1] != "blob" || meta[0] == "120000" {
 			skipped++
 			continue

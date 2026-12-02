@@ -75,7 +75,40 @@ Only explicit signals are used — never "this looks AI-written" guessing:
 
 Automation bots (renovate, dependabot, github-actions, release bots) are deliberately **not** counted: they are not coding agents, and counting them would inflate the metric.
 
-This keeps the metric defensible: every number can be traced back to a commit.
+## Configuration
+
+Drop a `.vouch.yaml` at the repository root:
+
+```yaml
+ignore:
+  - vendor/**
+  - dist/**
+  - "**/*.generated.ts"
+critical:
+  - src/payments/**
+  - src/auth/**
+max_files: 5000
+max_file_size: 1048576
+log_limit: 50000
+```
+
+- Plain paths match the path itself and everything below it; `*` matches within a segment, `**` across segments.
+- `critical` paths get their own numbers in `--json` (`critical_lines`, `critical_ai_lines`) and in the Action's PR comment.
+- CLI flags override the file.
+
+## Capturing undisclosed agents
+
+v0.1 can only count provenance that is written down. For agents that do not add trailers, install the commit hook and mark the session:
+
+```bash
+vouch hook install
+vouch mark --agent claude     # at the start of an agent task
+vouch mark --clear            # when the task ends
+```
+
+While a session is marked, commits get `Co-authored-by: Claude <noreply@anthropic.com>`. Add this to your `AGENTS.md` so agents call it themselves:
+
+> At the start of every task, run `vouch mark --agent <your name>`.
 
 ## Usage
 
@@ -83,6 +116,8 @@ This keeps the metric defensible: every number can be traced back to a commit.
 vouch scan   [flags] [path]     summary of the repository
 vouch report [flags] [path]     write a self-contained HTML report
 vouch badge  [flags] [path]     write a static SVG badge
+vouch mark   --agent NAME       mark the session as agent-authored
+vouch hook   install|uninstall  install the commit-msg hook
 vouch version
 ```
 
@@ -90,8 +125,9 @@ vouch version
 |---|---|---|
 | `--json` | off | print machine-readable JSON (`scan`) |
 | `-o, --out` | `vouch-report.html` | report output path |
-| `--max-files` | `3000` | cap files inspected (largest first) |
-| `--log-limit` | `20000` | cap commits classified |
+| `--max-files` | `3000` or config | cap files inspected (largest first) |
+| `--log-limit` | `20000` or config | cap commits classified |
+| `--agent` | — | agent identity for `vouch mark` |
 
 Flags can appear before or after the path.
 
@@ -130,12 +166,18 @@ Commit the SVG and embed it:
 ### GitHub Action
 
 ```yaml
-- uses: yuan-of-code/vouch@v0.1.0
-  with:
-    path: .
+permissions:
+  contents: read
+  pull-requests: write
+
+steps:
+  - uses: actions/checkout@v4
+  - uses: yuan-of-code/vouch@v0.1.2
+    with:
+      comment: true
 ```
 
-The action builds vouch, prints the summary, and uploads `vouch-report.html` as the `vouch-report` artifact.
+The action builds vouch, prints the summary, uploads `vouch-report.html` as the `vouch-report` artifact, and keeps a single sticky comment on pull requests with the current numbers.
 
 ## Roadmap
 
