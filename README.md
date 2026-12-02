@@ -79,6 +79,7 @@ This keeps the metric defensible: every number can be traced back to a commit.
 ```
 vouch scan   [flags] [path]     summary of the repository
 vouch report [flags] [path]     write a self-contained HTML report
+vouch badge  [flags] [path]     write a static SVG badge
 vouch version
 ```
 
@@ -109,6 +110,18 @@ vouch scan --json . | jq '.ai_percent, .agents'
   "ai_commit_percent": 47.7,
   "agents": [{ "name": "Claude", "commits": 402, "lines": 15220 }]
 }
+```
+
+### Badge
+
+```bash
+vouch badge . -o vouch-badge.svg
+```
+
+Commit the SVG and embed it:
+
+```md
+![agent-owned](vouch-badge.svg)
 ```
 
 ### GitHub Action

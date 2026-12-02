@@ -8,11 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/yuan-of-code/vouch/internal/badge"
 	"github.com/yuan-of-code/vouch/internal/report"
 	"github.com/yuan-of-code/vouch/internal/scan"
 )
 
-const version = "0.1.0"
+const version = "0.1.1"
 
 // valueFlags are the flags that consume the following argument.
 var valueFlags = map[string]bool{
@@ -60,6 +61,8 @@ func main() {
 		runScan(os.Args[2:])
 	case "report":
 		runReport(os.Args[2:])
+	case "badge":
+		runBadge(os.Args[2:])
 	case "version", "--version", "-v":
 		fmt.Printf("vouch %s\n", version)
 	case "help", "--help", "-h":
@@ -77,11 +80,12 @@ func usage() {
 Usage:
   vouch scan [flags] [path]     print a summary of the repository
   vouch report [flags] [path]   write a self-contained HTML report
+  vouch badge [flags] [path]    write a static SVG badge
   vouch version
 
 Flags:
   --json            print machine-readable JSON (scan)
-  -o, --out FILE    output path for the report (default vouch-report.html)
+  -o, --out FILE    output path (default vouch-report.html / vouch-badge.svg)
   --max-files N     inspect at most N files (default 3000)
   --log-limit N     classify at most N commits (default 20000)
 
@@ -159,6 +163,35 @@ func runReport(args []string) {
 	fmt.Printf("vouch %s · %s\n", version, stats.Repo)
 	fmt.Printf("agent-owned lines: %.1f%% (%s of %s)\n", stats.AIPercent(), commas(stats.AILines), commas(stats.TotalLines))
 	fmt.Printf("report written to %s\n", abs)
+}
+
+func runBadge(args []string) {
+	fs := flag.NewFlagSet("badge", flag.ExitOnError)
+	out := fs.String("o", "vouch-badge.svg", "output SVG file")
+	outLong := fs.String("out", "vouch-badge.svg", "output SVG file")
+	parseCommandArgs(fs, args, valueFlags)
+
+	path := "."
+	if fs.NArg() > 0 {
+		path = fs.Arg(0)
+	}
+	target := *out
+	if *outLong != "vouch-badge.svg" {
+		target = *outLong
+	}
+
+	stats, err := scan.Scan(path, scan.DefaultOptions())
+	if err != nil {
+		fail(err)
+	}
+
+	abs, _ := filepath.Abs(target)
+	if err := os.WriteFile(abs, badge.Render(stats), 0o644); err != nil {
+		fail(err)
+	}
+	fmt.Printf("vouch %s · %s\n", version, stats.Repo)
+	fmt.Printf("agent-owned lines: %.1f%%\n", stats.AIPercent())
+	fmt.Printf("badge written to %s\n", abs)
 }
 
 func printSummary(s *scan.Stats) {
