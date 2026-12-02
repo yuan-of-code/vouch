@@ -1,0 +1,49 @@
+name: vouch report
+description: Measure how much of the repository is agent-owned and unverified, and upload an HTML report.
+branding:
+  icon: eye
+  color: red
+
+inputs:
+  path:
+    description: Path to the repository to scan
+    required: false
+    default: "."
+  max-files:
+    description: Maximum number of files to inspect
+    required: false
+    default: "3000"
+  log-limit:
+    description: Maximum number of commits to classify
+    required: false
+    default: "20000"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version: "1.24"
+        cache: false
+
+    - name: Build vouch
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}"
+        ext=""
+        if [ "${{ runner.os }}" = "Windows" ]; then ext=".exe"; fi
+        go build -o "${{ github.action_path }}/vouch-bin${ext}" .
+
+    - name: Generate report
+      shell: bash
+      run: |
+        ext=""
+        if [ "${{ runner.os }}" = "Windows" ]; then ext=".exe"; fi
+        "${{ github.action_path }}/vouch-bin${ext}" scan --max-files "${{ inputs.max-files }}" --log-limit "${{ inputs.log-limit }}" "${{ inputs.path }}"
+        "${{ github.action_path }}/vouch-bin${ext}" report --max-files "${{ inputs.max-files }}" --log-limit "${{ inputs.log-limit }}" "${{ inputs.path }}" -o vouch-report.html
+
+    - name: Upload report
+      uses: actions/upload-artifact@v4
+      with:
+        name: vouch-report
+        path: vouch-report.html

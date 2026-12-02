@@ -1,6 +1,8 @@
 # binaries
 /vouch
 /vouch.exe
+/vouch-bin
+/vouch-bin.exe
 /dist/
 
 # generated reports

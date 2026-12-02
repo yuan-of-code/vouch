@@ -109,6 +109,16 @@ vouch scan --json . | jq '.ai_percent, .agents'
 }
 ```
 
+### GitHub Action
+
+```yaml
+- uses: yuan-of-code/vouch@main
+  with:
+    path: .
+```
+
+The action builds vouch, prints the summary, and uploads `vouch-report.html` as the `vouch-report` artifact.
+
 ## Roadmap
 
 | Version | Milestone |
