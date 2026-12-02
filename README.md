@@ -39,6 +39,9 @@ vouch report .        # self-contained HTML report
 
 Prebuilt binaries for macOS, Linux and Windows (amd64/arm64) are on the [releases page](https://github.com/yuan-of-code/vouch/releases).
 
+> In mainland China `proxy.golang.org` is unreachable — use `GOPROXY=https://goproxy.cn,direct go install github.com/yuan-of-code/vouch@latest`.<br>
+> The binaries are not code-signed, so Windows SmartScreen may warn on first run.
+
 Or build from source:
 
 ```bash
