@@ -37,6 +37,8 @@ vouch scan .          # terminal summary
 vouch report .        # self-contained HTML report
 ```
 
+Prebuilt binaries for macOS, Linux and Windows (amd64/arm64) are on the [releases page](https://github.com/yuan-of-code/vouch/releases).
+
 Or build from source:
 
 ```bash
@@ -120,6 +122,8 @@ vouch scan --json . | jq '.ai_percent, .agents'
 The action builds vouch, prints the summary, and uploads `vouch-report.html` as the `vouch-report` artifact.
 
 ## Roadmap
+
+> What counts as a "verified" line is still an open question — discuss it in [#1](https://github.com/yuan-of-code/vouch/issues/1).
 
 | Version | Milestone |
 |---|---|
