@@ -24,7 +24,7 @@ AI writes the code now. Almost nobody measures what happens after.
 
 Test coverage tells you which lines *ran*. vouch tells you which lines **nobody has looked at since an agent wrote them**.
 
-📄 **[The Attribution Gap](research/README.md)** — our pilot study: 1,875 recent commits across 20 repositories, and why 65% of them carry no authorship signal at all.
+📄 **[The Attribution Gap](research/README.md)** — our pilot study: 1,875 recent commits across 20 repositories, and why 65% of them carry no authorship signal at all. · [rendered version](https://yuan-of-code.github.io/vouch/)
 
 ## Quick start
 
