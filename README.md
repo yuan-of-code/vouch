@@ -112,7 +112,7 @@ vouch scan --json . | jq '.ai_percent, .agents'
 ### GitHub Action
 
 ```yaml
-- uses: yuan-of-code/vouch@main
+- uses: yuan-of-code/vouch@v0.1.0
   with:
     path: .
 ```
