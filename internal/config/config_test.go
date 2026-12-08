@@ -12,15 +12,15 @@ func TestGlob(t *testing.T) {
 	}
 
 	ignoreCases := map[string]bool{
-		"vendor/a/b.go":           true,
-		"vendorx/a.go":            false,
-		"dist/bundle.js":          true,
-		"dist":                    true,
-		"src/foo.generated.ts":    true,
-		"src/deep/x.generated.ts": true,
-		"src/foo.ts":              false,
-		"src/a/b/fixtures/x.json": true,
-		"src/fixtures2/x.json":    false,
+		"vendor/a/b.go":            true,
+		"vendorx/a.go":             false,
+		"dist/bundle.js":           true,
+		"dist":                     true,
+		"src/foo.generated.ts":     true,
+		"src/deep/x.generated.ts":  true,
+		"src/foo.ts":               false,
+		"src/a/b/fixtures/x.json":  true,
+		"src/fixtures2/x.json":     false,
 	}
 	for p, want := range ignoreCases {
 		if got := c.Ignored(p); got != want {

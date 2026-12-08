@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest a capability or a change to the metric
+title: "[feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For changes to what "verified" means, please join [#1](https://github.com/yuan-of-code/vouch/issues/1) instead — that discussion decides the direction of v0.2.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the situation where vouch is not useful enough today
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

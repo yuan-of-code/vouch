@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Metric definition discussion
+    url: https://github.com/yuan-of-code/vouch/issues/1
+    about: Debate what should count as a "verified" line before v0.2.
+  - name: Questions and ideas
+    url: https://github.com/yuan-of-code/vouch/discussions
+    about: Ask a question or share how you use vouch.

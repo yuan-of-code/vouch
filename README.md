@@ -208,6 +208,8 @@ The fastest way in is the **adapter matrix**: new agent identities, review platf
 
 Ideas and disagreements about the metric definition are welcome — open a discussion.
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup and the rules that keep the metric defensible, and the [Code of Conduct](CODE_OF_CONDUCT.md) for community expectations.
+
 ## 中文简介
 
 **vouch** 用一条命令算出你的仓库里有多少代码是 agent 写的、且从未被人改写：本地运行、不上传任何数据、只使用显式的提交来源信号（作者身份、`Co-authored-by`、`Generated with` 等），不做“像不像 AI 写的”猜测。
