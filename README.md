@@ -123,6 +123,16 @@ vouch report .
 
 The cache lives in `.vouch/reviews.json` and is read automatically by `scan` and `report`. The report, JSON and PR comment then include `reviewed_ai_lines` and the share of agent-owned lines that passed a review.
 
+### PR scope
+
+A repository-wide number on every pull request is noise. `--base` restricts the analysis to lines added since a ref:
+
+```bash
+vouch scan --base origin/main .
+```
+
+The GitHub Action uses this automatically on pull requests: the sticky comment leads with "this pull request: X% of N added lines are agent-owned", followed by the repository total. Set `pr-scope: false` to opt out.
+
 A review only counts if it is `APPROVED`, the reviewer is not the PR author, is not a bot, and the pull request was merged. Self-approval and bot approvals are ignored.
 
 This is commit-level evidence, not line-level: one approval covers every commit in the pull request, and a push after approval is not detected. v0.3 (mutation testing) and v0.4 (comprehension checks) tighten this.
@@ -147,6 +157,7 @@ vouch version
 | `--log-limit` | `20000` or config | cap commits classified |
 | `--agent` | — | agent identity for `vouch mark` |
 | `--reviews` | `.vouch/reviews.json` | review cache loaded by `scan` / `report` |
+| `--base` | — | only analyze lines added since this ref (PR scope) |
 | `--github` | — | `owner/repo` for `vouch reviews` |
 | `--since` | `180` | days of review history to sync |
 
@@ -195,7 +206,7 @@ steps:
   - uses: actions/checkout@v4
     with:
       fetch-depth: 0
-  - uses: yuan-of-code/vouch@v0.2.0
+  - uses: yuan-of-code/vouch@v0.2.1
     with:
       comment: true
       reviews: true

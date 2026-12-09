@@ -17,7 +17,7 @@ import (
 	"github.com/yuan-of-code/vouch/internal/scan"
 )
 
-const version = "0.2.0"
+const version = "0.2.1"
 
 // valueFlags are the flags that consume the following argument.
 var valueFlags = map[string]bool{
@@ -32,6 +32,7 @@ var valueFlags = map[string]bool{
 	"since":     true,
 	"max-prs":   true,
 	"reviews":   true,
+	"base":      true,
 }
 
 // parseCommandArgs allows flags and the repository path in any order.
@@ -109,6 +110,7 @@ Flags:
   --agent NAME      agent identity for vouch mark (claude, codex, cursor, ...)
   --force           overwrite an existing hook (hook install)
   --reviews FILE    review cache to load (default .vouch/reviews.json)
+  --base REF        only analyze lines added since REF (PR scope)
   --github O/R      repository for vouch reviews
   --since DAYS      review history window (default 180)
   --token TOKEN     GitHub token for vouch reviews (default GITHUB_TOKEN)
@@ -128,6 +130,7 @@ func runScan(args []string) {
 	maxFiles := fs.Int("max-files", 0, "maximum files to inspect (default 3000 or .vouch.yaml)")
 	logLimit := fs.Int("log-limit", 0, "maximum commits to classify (default 20000 or .vouch.yaml)")
 	reviewsPath := fs.String("reviews", "", "review cache to load (default .vouch/reviews.json)")
+	baseRef := fs.String("base", "", "only analyze lines added since this ref (PR scope)")
 	parseCommandArgs(fs, args, valueFlags)
 
 	path := "."
@@ -139,6 +142,7 @@ func runScan(args []string) {
 		MaxFiles:    *maxFiles,
 		LogLimit:    *logLimit,
 		ReviewsPath: *reviewsPath,
+		BaseRef:     *baseRef,
 	})
 	if err != nil {
 		fail(err)
@@ -448,6 +452,9 @@ func runReviews(args []string) {
 func printSummary(s *scan.Stats) {
 	fmt.Printf("vouch %s\n\n", version)
 	fmt.Printf("  repo      %s @ %s (%s)\n", s.Repo, s.Head, s.Branch)
+	if s.Scope == "diff" {
+		fmt.Printf("  scope     lines added since %s\n", s.Base)
+	}
 	fmt.Printf("  commits   %s inspected · %s by agents (%.1f%%)\n",
 		commas(s.TotalCommits), commas(s.AICommits), s.CommitPercent())
 	fmt.Printf("  lines     %s · %s agent-owned (%.1f%%)\n",

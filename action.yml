@@ -25,6 +25,10 @@ inputs:
     description: Sync merged pull requests and compute reviewed coverage (requires pull-requests read permission)
     required: false
     default: "false"
+  pr-scope:
+    description: Scope the pull request comment to lines added in the pull request
+    required: false
+    default: "true"
   github-token:
     description: Token used to create or update the pull request comment
     required: false
@@ -66,6 +70,12 @@ runs:
           "$bin" reviews --github "$GITHUB_REPOSITORY" --since 180 --out .vouch/reviews.json
         fi
         "$bin" report --summary --json-out vouch.json --max-files "${{ inputs.max-files }}" --log-limit "${{ inputs.log-limit }}" "${{ inputs.path }}" -o vouch-report.html
+        if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ inputs.pr-scope }}" = "true" ]; then
+          base="${{ github.event.pull_request.base.sha }}"
+          if [ -n "$base" ]; then
+            "$bin" scan --json --base "$base" --max-files "${{ inputs.max-files }}" --log-limit "${{ inputs.log-limit }}" "${{ inputs.path }}" > vouch-pr.json || rm -f vouch-pr.json
+          fi
+        fi
 
     - name: Upload report
       uses: actions/upload-artifact@v4
@@ -82,23 +92,32 @@ runs:
         script: |
           const fs = require('fs');
           const s = JSON.parse(fs.readFileSync('vouch.json', 'utf8'));
+          let pr = null;
+          if (fs.existsSync('vouch-pr.json')) {
+            pr = JSON.parse(fs.readFileSync('vouch-pr.json', 'utf8'));
+          }
+          const d = (pr && pr.scope === 'diff') ? pr : s;
           const marker = '<!-- vouch-report -->';
-          const pct = Number(s.ai_percent || 0).toFixed(1);
-          const critical = s.critical_lines > 0
-            ? `\n- critical paths: **${(s.critical_ai_lines / s.critical_lines * 100).toFixed(1)}%** agent-owned (${s.critical_ai_lines} of ${s.critical_lines} lines)`
+          const pct = Number(d.ai_percent || 0).toFixed(1);
+          const repoPct = Number(s.ai_percent || 0).toFixed(1);
+          const scopeLine = (d === pr)
+            ? `- **agent-owned: ${pct}%** of ${d.total_lines} lines added in this pull request\n- repository total: ${repoPct}%`
+            : `- **agent-owned: ${pct}%** (${s.ai_lines} of ${s.total_lines} lines)`;
+          const critical = d.critical_lines > 0
+            ? `\n- critical paths: **${(d.critical_ai_lines / d.critical_lines * 100).toFixed(1)}%** agent-owned (${d.critical_ai_lines} of ${d.critical_lines} lines)`
             : '';
           const shallow = s.shallow
             ? '\n\n> ⚠️ shallow clone — history is incomplete. Set `fetch-depth: 0` on `actions/checkout`.'
             : '';
-          const reviewed = s.reviews_loaded
-            ? `\n- reviewed: **${(s.reviewed_ai_lines / Math.max(s.ai_lines || 0, 1) * 100).toFixed(1)}%** of agent-owned lines passed an approving review`
+          const reviewed = d.reviews_loaded
+            ? `\n- reviewed: **${(d.reviewed_ai_lines / Math.max(d.ai_lines || 0, 1) * 100).toFixed(1)}%** of agent-owned lines passed an approving review`
             : '';
           const body = [
             marker,
             '### vouch report',
             '',
-            `- **agent-owned lines: ${pct}%** (${s.ai_lines} of ${s.total_lines})`,
-            `- agent commits: **${s.ai_commits} / ${s.total_commits}**${critical}${reviewed}`,
+            scopeLine,
+            `- agent commits: **${d.ai_commits} / ${d.total_commits}**${critical}${reviewed}`,
             shallow,
             '',
             '<sub>git blame + explicit provenance · no uploads · [vouch](https://github.com/yuan-of-code/vouch)</sub>',

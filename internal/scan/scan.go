@@ -25,6 +25,7 @@ type Options struct {
 	MaxFileSize int64
 	LogLimit    int
 	ReviewsPath string
+	BaseRef     string
 }
 
 // DefaultOptions are tuned for a fast first run on typical repositories.
@@ -58,6 +59,8 @@ func resolveOptions(opts Options, cfg *config.Config) Options {
 	if opts.LogLimit > 0 {
 		o.LogLimit = opts.LogLimit
 	}
+	o.ReviewsPath = opts.ReviewsPath
+	o.BaseRef = opts.BaseRef
 	return o
 }
 
@@ -99,6 +102,8 @@ type Stats struct {
 	Repo            string      `json:"repo"`
 	Head            string      `json:"head"`
 	Branch          string      `json:"branch"`
+	Scope           string      `json:"scope"`
+	Base            string      `json:"base,omitempty"`
 	GeneratedAt     time.Time   `json:"generated_at"`
 	TotalCommits    int         `json:"total_commits"`
 	AICommits       int         `json:"ai_commits"`
@@ -167,6 +172,19 @@ func Scan(dir string, opts Options) (*Stats, error) {
 		return nil, err
 	}
 
+	scope := "repo"
+	var ranges map[string][]lineRange
+	if opts.BaseRef != "" {
+		r, err := addedRanges(root, opts.BaseRef)
+		if err != nil {
+			return nil, err
+		}
+		ranges = r
+		scope = "diff"
+		// Only changed files are blamed, so the whole-repo cap would be wrong.
+		opts.MaxFiles = 1 << 30
+	}
+
 	head, err := gitx.Run(root, "rev-parse", "--short", "HEAD")
 	if err != nil {
 		return nil, fmt.Errorf("repository has no commits yet")
@@ -188,7 +206,18 @@ func Scan(dir string, opts Options) (*Stats, error) {
 	}
 
 	files, skipped := listFiles(root, opts, cfg)
-	lineCounts, scanned, blameSkipped := blameFiles(root, files)
+	if ranges != nil {
+		kept := files[:0]
+		for _, f := range files {
+			if len(ranges[f.path]) > 0 {
+				kept = append(kept, f)
+			} else {
+				skipped++
+			}
+		}
+		files = kept
+	}
+	lineCounts, scanned, blameSkipped := blameFiles(root, files, ranges)
 	skipped += blameSkipped
 
 	// Some blamed commits can be older than the log window (e.g. long-lived
@@ -216,6 +245,8 @@ func Scan(dir string, opts Options) (*Stats, error) {
 		Repo:          path.Base(strings.ReplaceAll(root, "\\", "/")),
 		Head:          strings.TrimSpace(string(head)),
 		Branch:        strings.TrimSpace(string(branch)),
+		Scope:         scope,
+		Base:          opts.BaseRef,
 		GeneratedAt:   time.Now(),
 		TotalCommits:  totalCommits,
 		AICommits:     aiCommits,
@@ -250,6 +281,24 @@ func Scan(dir string, opts Options) (*Stats, error) {
 			stats.CriticalAILines += ai
 		}
 		fileStats = append(fileStats, FileStat{Path: file, Lines: total, AILines: ai})
+	}
+
+	if scope == "diff" {
+		uniq := map[string]bool{}
+		for _, counts := range lineCounts {
+			for sha := range counts {
+				uniq[sha] = true
+			}
+		}
+		ai := 0
+		for sha := range uniq {
+			if c, ok := bySHA[sha]; ok && c.IsAI {
+				ai++
+			}
+		}
+		stats.TotalCommits = len(uniq)
+		stats.AICommits = ai
+		stats.Truncated = false
 	}
 
 	stats.Dirs = aggregateDirs(fileStats)
@@ -467,9 +516,9 @@ type blameResult struct {
 	err    error
 }
 
-var blameHeader = regexp.MustCompile(`^\^?([0-9a-f]{40}) \d+ \d+`)
+var blameHeader = regexp.MustCompile(`^\^?([0-9a-f]{40}) \d+ (\d+) (\d+)$`)
 
-func blameFiles(root string, files []treeFile) (map[string]map[string]int, int, int) {
+func blameFiles(root string, files []treeFile, ranges map[string][]lineRange) (map[string]map[string]int, int, int) {
 	results := make(map[string]map[string]int, len(files))
 	scanned, skipped := 0, 0
 
@@ -490,7 +539,7 @@ func blameFiles(root string, files []treeFile) (map[string]map[string]int, int, 
 		go func() {
 			defer wg.Done()
 			for f := range jobs {
-				counts, err := blameFile(root, f.path)
+				counts, err := blameFile(root, f.path, keeper(ranges, f.path))
 				done <- blameResult{file: f.path, counts: counts, err: err}
 			}
 		}()
@@ -516,7 +565,7 @@ func blameFiles(root string, files []treeFile) (map[string]map[string]int, int, 
 	return results, scanned, skipped
 }
 
-func blameFile(root, file string) (map[string]int, error) {
+func blameFile(root, file string, keep func(int) bool) (map[string]int, error) {
 	out, err := gitx.Run(root, "blame", "--line-porcelain", "--", file)
 	if err != nil {
 		return nil, err
@@ -525,9 +574,23 @@ func blameFile(root, file string) (map[string]int, error) {
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(make([]byte, 1024*1024), 32*1024*1024)
 	for sc.Scan() {
-		line := sc.Text()
-		if m := blameHeader.FindStringSubmatch(line); m != nil {
-			counts[m[1]]++
+		line := strings.TrimRight(sc.Text(), "\r")
+		m := blameHeader.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		start, err := strconv.Atoi(m[2])
+		if err != nil {
+			continue
+		}
+		count, err := strconv.Atoi(m[3])
+		if err != nil || count <= 0 {
+			count = 1
+		}
+		for i := 0; i < count; i++ {
+			if keep == nil || keep(start+i) {
+				counts[m[1]]++
+			}
 		}
 	}
 	return counts, sc.Err()
