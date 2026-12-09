@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"path"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"sort"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/yuan-of-code/vouch/internal/config"
 	"github.com/yuan-of-code/vouch/internal/gitx"
+	"github.com/yuan-of-code/vouch/internal/reviews"
 )
 
 // Options controls how much history and how many files are inspected.
@@ -22,6 +24,7 @@ type Options struct {
 	MaxFiles    int
 	MaxFileSize int64
 	LogLimit    int
+	ReviewsPath string
 }
 
 // DefaultOptions are tuned for a fast first run on typical repositories.
@@ -101,6 +104,8 @@ type Stats struct {
 	AICommits       int         `json:"ai_commits"`
 	TotalLines      int         `json:"total_lines"`
 	AILines         int         `json:"ai_lines"`
+	ReviewedAILines int         `json:"reviewed_ai_lines"`
+	ReviewsLoaded   bool        `json:"reviews_loaded"`
 	CriticalLines   int         `json:"critical_lines"`
 	CriticalAILines int         `json:"critical_ai_lines"`
 	FilesScanned    int         `json:"files_scanned"`
@@ -129,6 +134,15 @@ func (s *Stats) CommitPercent() float64 {
 	return float64(s.AICommits) / float64(s.TotalCommits) * 100
 }
 
+// ReviewedPercent returns the share of agent-owned lines that went through a
+// merged, human-approved pull request.
+func (s *Stats) ReviewedPercent() float64 {
+	if s.AILines == 0 {
+		return 0
+	}
+	return float64(s.ReviewedAILines) / float64(s.AILines) * 100
+}
+
 // Scan inspects the repository at dir and returns ownership statistics.
 func Scan(dir string, opts Options) (*Stats, error) {
 	root, err := gitx.Root(dir)
@@ -140,6 +154,18 @@ func Scan(dir string, opts Options) (*Stats, error) {
 		return nil, err
 	}
 	opts = resolveOptions(opts, cfg)
+
+	reviewPath := opts.ReviewsPath
+	explicitReviews := reviewPath != ""
+	if !explicitReviews {
+		reviewPath = filepath.Join(root, ".vouch", "reviews.json")
+	}
+	var reviewData *reviews.Data
+	if d, err := reviews.Load(reviewPath); err == nil {
+		reviewData = d
+	} else if explicitReviews {
+		return nil, err
+	}
 
 	head, err := gitx.Run(root, "rev-parse", "--short", "HEAD")
 	if err != nil {
@@ -187,15 +213,16 @@ func Scan(dir string, opts Options) (*Stats, error) {
 	}
 
 	stats := &Stats{
-		Repo:         path.Base(strings.ReplaceAll(root, "\\", "/")),
-		Head:         strings.TrimSpace(string(head)),
-		Branch:       strings.TrimSpace(string(branch)),
-		GeneratedAt:  time.Now(),
-		TotalCommits: totalCommits,
-		AICommits:    aiCommits,
-		FilesScanned: scanned,
-		FilesSkipped: skipped,
-		Truncated:    truncated,
+		Repo:          path.Base(strings.ReplaceAll(root, "\\", "/")),
+		Head:          strings.TrimSpace(string(head)),
+		Branch:        strings.TrimSpace(string(branch)),
+		GeneratedAt:   time.Now(),
+		TotalCommits:  totalCommits,
+		AICommits:     aiCommits,
+		FilesScanned:  scanned,
+		FilesSkipped:  skipped,
+		Truncated:     truncated,
+		ReviewsLoaded: reviewData != nil,
 	}
 	if shallow, err := gitx.Run(root, "rev-parse", "--is-shallow-repository"); err == nil {
 		stats.Shallow = strings.TrimSpace(string(shallow)) == "true"
@@ -204,16 +231,20 @@ func Scan(dir string, opts Options) (*Stats, error) {
 	agentLines := map[string]int{}
 	fileStats := make([]FileStat, 0, len(lineCounts))
 	for file, counts := range lineCounts {
-		var total, ai int
+		var total, ai, reviewed int
 		for sha, n := range counts {
 			total += n
 			if c, ok := bySHA[sha]; ok && c.IsAI {
 				ai += n
 				agentLines[c.Agent] += n
+				if reviewData.Has(sha) {
+					reviewed += n
+				}
 			}
 		}
 		stats.TotalLines += total
 		stats.AILines += ai
+		stats.ReviewedAILines += reviewed
 		if cfg.IsCritical(file) {
 			stats.CriticalLines += total
 			stats.CriticalAILines += ai

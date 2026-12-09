@@ -21,6 +21,10 @@ inputs:
     description: Post or update a pull request comment with the result
     required: false
     default: "true"
+  reviews:
+    description: Sync merged pull requests and compute reviewed coverage (requires pull-requests read permission)
+    required: false
+    default: "false"
   github-token:
     description: Token used to create or update the pull request comment
     required: false
@@ -51,10 +55,16 @@ runs:
 
     - name: Generate report
       shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
       run: |
         ext=""
         if [ "${{ runner.os }}" = "Windows" ]; then ext=".exe"; fi
         bin="${{ github.action_path }}/vouch-bin${ext}"
+        if [ "${{ inputs.reviews }}" = "true" ]; then
+          "$bin" reviews --github "$GITHUB_REPOSITORY" --since 180 --out .vouch/reviews.json
+        fi
         "$bin" report --summary --json-out vouch.json --max-files "${{ inputs.max-files }}" --log-limit "${{ inputs.log-limit }}" "${{ inputs.path }}" -o vouch-report.html
 
     - name: Upload report
@@ -80,12 +90,15 @@ runs:
           const shallow = s.shallow
             ? '\n\n> ⚠️ shallow clone — history is incomplete. Set `fetch-depth: 0` on `actions/checkout`.'
             : '';
+          const reviewed = s.reviews_loaded
+            ? `\n- reviewed: **${(s.reviewed_ai_lines / Math.max(s.ai_lines || 0, 1) * 100).toFixed(1)}%** of agent-owned lines passed an approving review`
+            : '';
           const body = [
             marker,
             '### vouch report',
             '',
             `- **agent-owned lines: ${pct}%** (${s.ai_lines} of ${s.total_lines})`,
-            `- agent commits: **${s.ai_commits} / ${s.total_commits}**${critical}`,
+            `- agent commits: **${s.ai_commits} / ${s.total_commits}**${critical}${reviewed}`,
             shallow,
             '',
             '<sub>git blame + explicit provenance · no uploads · [vouch](https://github.com/yuan-of-code/vouch)</sub>',

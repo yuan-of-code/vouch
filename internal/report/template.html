@@ -40,6 +40,7 @@
   .split .seg.ai{background:linear-gradient(90deg,var(--ai),#ff8a9a);height:100%}
   .legend{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;margin-top:10px;flex-wrap:wrap}
   .crit{display:inline-block;margin-top:14px;padding:9px 13px;border-radius:10px;background:#1d1418;border:1px solid #4a2330;color:#ffb3bd;font-size:12.5px}
+  .verified{display:inline-block;margin:14px 0 0 8px;padding:9px 13px;border-radius:10px;background:#101c16;border:1px solid #24503a;color:#7ee2a8;font-size:12.5px}
   .k{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
   .k.ai{background:var(--ai)} .k.human{background:var(--human)}
 
@@ -102,6 +103,7 @@
       <span><span class="k human"></span>human {{.HumanLines}} lines</span>
     </div>
     {{if .Critical}}<div class="crit">{{.Critical}}</div>{{end}}
+    {{if .Reviewed}}<div class="verified">{{.Reviewed}}</div>{{end}}
   </section>
 
   {{if .Shallow}}<div class="warn">Shallow clone detected — history and blame are incomplete. Use <code>git fetch --unshallow</code> or <code>fetch-depth: 0</code>.</div>{{end}}
@@ -173,10 +175,11 @@
 
   <div class="note">
     <b>Method.</b> Ownership is derived from <code>git blame</code> over the tracked tree at HEAD, joined with commit
-    provenance from author identity and explicit trailers (<code>Co-authored-by</code>, <code>Generated with</code>, bot
-    identities). v{{.Version}} measures <b>ownership only</b>: a line is "agent-owned" while no human commit has
-    rewritten it. It does not yet claim that a human read or verified it — review events, mutation testing and the
-    comprehension gate land in the next milestones. No network calls, nothing uploaded.
+    provenance from author identity and explicit trailers (<code>Co-authored-by</code>, <code>Generated with</code>).
+    Automation bots are excluded. v{{.Version}} measures ownership: a line is "agent-owned" while no human commit has
+    rewritten it. When a review cache is present, agent-owned lines whose commits passed a merged, human-approved pull
+    request are reported as reviewed. Mutation testing and the comprehension gate land next. No network calls, nothing
+    uploaded.
   </div>
 
 </div>

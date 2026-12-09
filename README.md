@@ -53,18 +53,19 @@ go build -o vouch .
 
 <sub>Example run on the public <a href="https://github.com/obra/superpowers">obra/superpowers</a> repository: 34.5% of tracked lines are agent-owned.</sub>
 
-## What v0.1 measures
+## What vouch measures
 
 | Metric | How it is computed |
 |---|---|
 | **Agent-owned lines** | `git blame` over the tracked tree at HEAD, joined with commit provenance |
 | **Agent commits** | share of inspected commits authored by (or attributed to) an agent |
+| **Reviewed lines** | agent-owned lines whose commits passed a merged, human-approved pull request (optional review cache) |
 | **Directory / file heatmap** | agent-owned lines per top-level directory and file |
 | **Agent mix** | which tools wrote the surviving code |
 
 Every line is classified at HEAD. When a human rewrites an agent's line, ownership moves to the human — so the number *falls when people actually review*.
 
-**v0.1 makes one claim only: ownership.** It does not yet claim that a human read or verified a line, and it cannot see agent edits that were never disclosed (inline completions, editors without trailers). Review events, write-time capture, mutation testing and the comprehension gate are next (see Roadmap).
+**vouch makes one claim only: ownership.** It does not try to detect AI style, and it cannot see agent edits that were never disclosed (inline completions, editors without trailers). With a review cache it also reports how much of the agent-owned code passed a human-approved pull request. Mutation testing and the comprehension gate are next (see Roadmap).
 
 ### Provenance signals
 
@@ -110,6 +111,20 @@ While a session is marked, commits get `Co-authored-by: Claude <noreply@anthropi
 
 > At the start of every task, run `vouch mark --agent <your name>`.
 
+## Verified coverage
+
+Ownership is not verification. With a GitHub token, vouch can also record which agent commits went through a merged pull request that a human approved:
+
+```bash
+export GITHUB_TOKEN=...
+vouch reviews --github owner/repo --since 180
+vouch report .
+```
+
+The cache lives in `.vouch/reviews.json` and is read automatically by `scan` and `report`. The report, JSON and PR comment then include `reviewed_ai_lines` and the share of agent-owned lines that passed a review.
+
+A review only counts if it is `APPROVED`, the reviewer is not the PR author, is not a bot, and the pull request was merged. Self-approval and bot approvals are ignored.
+
 ## Usage
 
 ```
@@ -118,6 +133,7 @@ vouch report [flags] [path]     write a self-contained HTML report
 vouch badge  [flags] [path]     write a static SVG badge
 vouch mark   --agent NAME       mark the session as agent-authored
 vouch hook   install|uninstall  install the commit-msg hook
+vouch reviews --github O/R      sync merged, human-approved pull requests
 vouch version
 ```
 
@@ -128,6 +144,9 @@ vouch version
 | `--max-files` | `3000` or config | cap files inspected (largest first) |
 | `--log-limit` | `20000` or config | cap commits classified |
 | `--agent` | — | agent identity for `vouch mark` |
+| `--reviews` | `.vouch/reviews.json` | review cache loaded by `scan` / `report` |
+| `--github` | — | `owner/repo` for `vouch reviews` |
+| `--since` | `180` | days of review history to sync |
 
 Flags can appear before or after the path.
 
@@ -174,9 +193,10 @@ steps:
   - uses: actions/checkout@v4
     with:
       fetch-depth: 0
-  - uses: yuan-of-code/vouch@v0.1.3
+  - uses: yuan-of-code/vouch@v0.2.0
     with:
       comment: true
+      reviews: true
 ```
 
 `fetch-depth: 0` is required: with a shallow clone, `git blame` cannot see history and every line looks human. The action prints a warning when it detects one.
@@ -190,7 +210,7 @@ The action builds vouch, prints the summary, uploads `vouch-report.html` as the 
 | Version | Milestone |
 |---|---|
 | **v0.1** | Ownership census: blame + explicit provenance + HTML heatmap |
-| v0.2 | Review events (GitHub / GitLab / Gitea): verified coverage instead of ownership |
+| **v0.2** | Review events: verified coverage from merged, human-approved pull requests |
 | v0.3 | Mutation-test signal: did a test actually lock the behavior? |
 | v0.4 | Comprehension gate: reviewers answer questions generated from the diff, signed per commit |
 | v0.5 | `vouch gate`: fail CI when critical paths exceed a dark-code threshold |

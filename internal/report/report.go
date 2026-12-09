@@ -36,6 +36,7 @@ type View struct {
 	Truncated     bool
 	Shallow       bool
 	Critical      string
+	Reviewed      string
 	Dirs          []DirRow
 	Files         []FileRow
 	Agents        []AgentRow
@@ -96,6 +97,10 @@ func Render(stats *scan.Stats, version string) ([]byte, error) {
 		v.Critical = fmt.Sprintf("%.1f%% of critical-path lines are agent-owned (%s of %s)",
 			percent(stats.CriticalAILines, stats.CriticalLines),
 			commas(stats.CriticalAILines), commas(stats.CriticalLines))
+	}
+	if stats.ReviewsLoaded && stats.AILines > 0 {
+		v.Reviewed = fmt.Sprintf("%.1f%% of agent-owned lines passed an approving review (%s of %s)",
+			stats.ReviewedPercent(), commas(stats.ReviewedAILines), commas(stats.AILines))
 	}
 
 	for _, d := range stats.Dirs {

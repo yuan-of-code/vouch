@@ -13,10 +13,11 @@ import (
 	"github.com/yuan-of-code/vouch/internal/badge"
 	"github.com/yuan-of-code/vouch/internal/gitx"
 	"github.com/yuan-of-code/vouch/internal/report"
+	"github.com/yuan-of-code/vouch/internal/reviews"
 	"github.com/yuan-of-code/vouch/internal/scan"
 )
 
-const version = "0.1.3"
+const version = "0.2.0"
 
 // valueFlags are the flags that consume the following argument.
 var valueFlags = map[string]bool{
@@ -26,6 +27,11 @@ var valueFlags = map[string]bool{
 	"log-limit": true,
 	"agent":     true,
 	"json-out":  true,
+	"github":    true,
+	"token":     true,
+	"since":     true,
+	"max-prs":   true,
+	"reviews":   true,
 }
 
 // parseCommandArgs allows flags and the repository path in any order.
@@ -72,6 +78,8 @@ func main() {
 		runMark(os.Args[2:])
 	case "hook":
 		runHook(os.Args[2:])
+	case "reviews":
+		runReviews(os.Args[2:])
 	case "version", "--version", "-v":
 		fmt.Printf("vouch %s\n", version)
 	case "help", "--help", "-h":
@@ -92,6 +100,7 @@ Usage:
   vouch badge [flags] [path]    write a static SVG badge
   vouch mark --agent NAME       mark the current session as agent-authored
   vouch hook install|uninstall  capture provenance in commit messages
+  vouch reviews --github O/R    sync merged, human-approved pull requests
   vouch version
 
 Flags:
@@ -99,6 +108,10 @@ Flags:
   -o, --out FILE    output path (default vouch-report.html / vouch-badge.svg)
   --agent NAME      agent identity for vouch mark (claude, codex, cursor, ...)
   --force           overwrite an existing hook (hook install)
+  --reviews FILE    review cache to load (default .vouch/reviews.json)
+  --github O/R      repository for vouch reviews
+  --since DAYS      review history window (default 180)
+  --token TOKEN     GitHub token for vouch reviews (default GITHUB_TOKEN)
   --max-files N     inspect at most N files (default 3000 or .vouch.yaml)
   --log-limit N     classify at most N commits (default 20000 or .vouch.yaml)
 
@@ -114,6 +127,7 @@ func runScan(args []string) {
 	asJSON := fs.Bool("json", false, "print JSON")
 	maxFiles := fs.Int("max-files", 0, "maximum files to inspect (default 3000 or .vouch.yaml)")
 	logLimit := fs.Int("log-limit", 0, "maximum commits to classify (default 20000 or .vouch.yaml)")
+	reviewsPath := fs.String("reviews", "", "review cache to load (default .vouch/reviews.json)")
 	parseCommandArgs(fs, args, valueFlags)
 
 	path := "."
@@ -122,8 +136,9 @@ func runScan(args []string) {
 	}
 
 	stats, err := scan.Scan(path, scan.Options{
-		MaxFiles: *maxFiles,
-		LogLimit: *logLimit,
+		MaxFiles:    *maxFiles,
+		LogLimit:    *logLimit,
+		ReviewsPath: *reviewsPath,
 	})
 	if err != nil {
 		fail(err)
@@ -149,6 +164,7 @@ func runReport(args []string) {
 	logLimit := fs.Int("log-limit", 0, "maximum commits to classify (default 20000 or .vouch.yaml)")
 	jsonOut := fs.String("json-out", "", "also write JSON stats to this file")
 	summary := fs.Bool("summary", false, "print the terminal summary")
+	reviewsPath := fs.String("reviews", "", "review cache to load (default .vouch/reviews.json)")
 	parseCommandArgs(fs, args, valueFlags)
 
 	path := "."
@@ -161,8 +177,9 @@ func runReport(args []string) {
 	}
 
 	stats, err := scan.Scan(path, scan.Options{
-		MaxFiles: *maxFiles,
-		LogLimit: *logLimit,
+		MaxFiles:    *maxFiles,
+		LogLimit:    *logLimit,
+		ReviewsPath: *reviewsPath,
 	})
 	if err != nil {
 		fail(err)
@@ -388,6 +405,46 @@ grep -qi "co-authored-by:.*$agent" "$msgfile" && exit 0
 printf '\nCo-authored-by: %s <%s>\n' "$agent" "$email" >> "$msgfile"
 `
 
+func runReviews(args []string) {
+	fs := flag.NewFlagSet("reviews", flag.ExitOnError)
+	repoFlag := fs.String("github", "", "repository as owner/name")
+	token := fs.String("token", "", "GitHub token (default GITHUB_TOKEN)")
+	since := fs.Int("since", 180, "days of history")
+	out := fs.String("out", ".vouch/reviews.json", "cache output path")
+	maxPRs := fs.Int("max-prs", 100, "maximum merged pull requests")
+	parseCommandArgs(fs, args, valueFlags)
+
+	if *repoFlag == "" {
+		fail(fmt.Errorf("--github owner/repo is required"))
+	}
+	parts := strings.SplitN(*repoFlag, "/", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		fail(fmt.Errorf("--github must look like owner/repo"))
+	}
+	tk := *token
+	if tk == "" {
+		tk = os.Getenv("GITHUB_TOKEN")
+	}
+
+	data, err := reviews.Sync(reviews.SyncOptions{
+		Owner:     parts[0],
+		Repo:      parts[1],
+		Token:     tk,
+		SinceDays: *since,
+		MaxPRs:    *maxPRs,
+	})
+	if err != nil {
+		fail(err)
+	}
+	if err := reviews.Save(*out, data); err != nil {
+		fail(err)
+	}
+	fmt.Printf("vouch %s · %s\n", version, data.Repo)
+	fmt.Printf("approved pull requests: %d\n", data.PullRequests)
+	fmt.Printf("approved commits: %d\n", len(data.ApprovedCommits))
+	fmt.Printf("cache written to %s\n", *out)
+}
+
 func printSummary(s *scan.Stats) {
 	fmt.Printf("vouch %s\n\n", version)
 	fmt.Printf("  repo      %s @ %s (%s)\n", s.Repo, s.Head, s.Branch)
@@ -396,6 +453,9 @@ func printSummary(s *scan.Stats) {
 	fmt.Printf("  lines     %s · %s agent-owned (%.1f%%)\n",
 		commas(s.TotalLines), commas(s.AILines), s.AIPercent())
 	fmt.Printf("  files     %s scanned · %s skipped\n", commas(s.FilesScanned), commas(s.FilesSkipped))
+	if s.ReviewsLoaded {
+		fmt.Printf("  reviewed  %.1f%% of agent-owned lines passed an approving review\n", s.ReviewedPercent())
+	}
 	if len(s.Agents) > 0 {
 		var parts []string
 		for i, a := range s.Agents {
