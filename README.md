@@ -125,6 +125,8 @@ The cache lives in `.vouch/reviews.json` and is read automatically by `scan` and
 
 A review only counts if it is `APPROVED`, the reviewer is not the PR author, is not a bot, and the pull request was merged. Self-approval and bot approvals are ignored.
 
+This is commit-level evidence, not line-level: one approval covers every commit in the pull request, and a push after approval is not detected. v0.3 (mutation testing) and v0.4 (comprehension checks) tighten this.
+
 ## Usage
 
 ```
