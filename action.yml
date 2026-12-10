@@ -29,6 +29,10 @@ inputs:
     description: Scope the pull request comment to lines added in the pull request
     required: false
     default: "true"
+  gate:
+    description: Fail the job when thresholds in .vouch.yaml are exceeded
+    required: false
+    default: "false"
   github-token:
     description: Token used to create or update the pull request comment
     required: false
@@ -132,3 +136,17 @@ runs:
           } else {
             await github.rest.issues.createComment({ owner, repo, issue_number, body });
           }
+
+    - name: Enforce thresholds
+      if: ${{ inputs.gate == 'true' }}
+      shell: bash
+      run: |
+        ext=""
+        if [ "${{ runner.os }}" = "Windows" ]; then ext=".exe"; fi
+        bin="${{ github.action_path }}/vouch-bin${ext}"
+        args=""
+        if [ "${{ github.event_name }}" = "pull_request" ]; then
+          base="${{ github.event.pull_request.base.sha }}"
+          if [ -n "$base" ]; then args="--base $base"; fi
+        fi
+        "$bin" gate $args --max-files "${{ inputs.max-files }}" --log-limit "${{ inputs.log-limit }}" "${{ inputs.path }}"

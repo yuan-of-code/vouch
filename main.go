@@ -11,13 +11,15 @@ import (
 	"time"
 
 	"github.com/yuan-of-code/vouch/internal/badge"
+	"github.com/yuan-of-code/vouch/internal/config"
+	"github.com/yuan-of-code/vouch/internal/gate"
 	"github.com/yuan-of-code/vouch/internal/gitx"
 	"github.com/yuan-of-code/vouch/internal/report"
 	"github.com/yuan-of-code/vouch/internal/reviews"
 	"github.com/yuan-of-code/vouch/internal/scan"
 )
 
-const version = "0.2.1"
+const version = "0.3.0"
 
 // valueFlags are the flags that consume the following argument.
 var valueFlags = map[string]bool{
@@ -81,6 +83,8 @@ func main() {
 		runHook(os.Args[2:])
 	case "reviews":
 		runReviews(os.Args[2:])
+	case "gate":
+		runGate(os.Args[2:])
 	case "version", "--version", "-v":
 		fmt.Printf("vouch %s\n", version)
 	case "help", "--help", "-h":
@@ -102,6 +106,7 @@ Usage:
   vouch mark --agent NAME       mark the current session as agent-authored
   vouch hook install|uninstall  capture provenance in commit messages
   vouch reviews --github O/R    sync merged, human-approved pull requests
+  vouch gate [flags] [path]     fail when .vouch.yaml thresholds are exceeded
   vouch version
 
 Flags:
@@ -447,6 +452,65 @@ func runReviews(args []string) {
 	fmt.Printf("approved pull requests: %d\n", data.PullRequests)
 	fmt.Printf("approved commits: %d\n", len(data.ApprovedCommits))
 	fmt.Printf("cache written to %s\n", *out)
+}
+
+func runGate(args []string) {
+	fs := flag.NewFlagSet("gate", flag.ExitOnError)
+	maxFiles := fs.Int("max-files", 0, "maximum files to inspect (default 3000 or .vouch.yaml)")
+	logLimit := fs.Int("log-limit", 0, "maximum commits to classify (default 20000 or .vouch.yaml)")
+	reviewsPath := fs.String("reviews", "", "review cache to load (default .vouch/reviews.json)")
+	baseRef := fs.String("base", "", "only analyze lines added since this ref (PR scope)")
+	parseCommandArgs(fs, args, valueFlags)
+
+	path := "."
+	if fs.NArg() > 0 {
+		path = fs.Arg(0)
+	}
+	root, err := gitx.Root(path)
+	if err != nil {
+		fail(err)
+	}
+	cfg, err := config.Load(root)
+	if err != nil {
+		fail(err)
+	}
+	stats, err := scan.Scan(path, scan.Options{
+		MaxFiles:    *maxFiles,
+		LogLimit:    *logLimit,
+		ReviewsPath: *reviewsPath,
+		BaseRef:     *baseRef,
+	})
+	if err != nil {
+		fail(err)
+	}
+
+	checks := gate.Evaluate(stats, cfg)
+	if len(checks) == 0 {
+		fmt.Println("vouch gate: no thresholds configured in .vouch.yaml")
+		return
+	}
+
+	fmt.Printf("vouch %s · %s @ %s\n\n", version, stats.Repo, stats.Head)
+	if stats.Scope == "diff" {
+		fmt.Printf("  scope     lines added since %s\n\n", stats.Base)
+	}
+	for _, c := range checks {
+		if c.Skipped {
+			fmt.Printf("  %-9s skipped — %s\n", c.Name, c.Note)
+			continue
+		}
+		status := "PASS"
+		if !c.Pass {
+			status = "FAIL"
+		}
+		fmt.Printf("  %-9s %6.1f%%  %s %.1f%%  %s\n", c.Name, c.Actual, c.Mode, c.Limit, status)
+	}
+
+	if gate.Failed(checks) {
+		fmt.Println("\ngate failed")
+		os.Exit(2)
+	}
+	fmt.Println("\ngate passed")
 }
 
 func printSummary(s *scan.Stats) {

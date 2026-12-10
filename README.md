@@ -88,6 +88,10 @@ ignore:
 critical:
   - src/payments/**
   - src/auth/**
+thresholds:
+  total: 40
+  critical: 20
+  reviewed: 60
 max_files: 5000
 max_file_size: 1048576
 log_limit: 50000
@@ -95,6 +99,7 @@ log_limit: 50000
 
 - Plain paths match the path itself and everything below it; `*` matches within a segment, `**` across segments.
 - `critical` paths get their own numbers in `--json` (`critical_lines`, `critical_ai_lines`) and in the Action's PR comment.
+- `thresholds` power `vouch gate`: `total` and `critical` are maximums, `reviewed` is a minimum.
 - CLI flags override the file.
 
 ## Capturing undisclosed agents
@@ -133,6 +138,16 @@ vouch scan --base origin/main .
 
 The GitHub Action uses this automatically on pull requests: the sticky comment leads with "this pull request: X% of N added lines are agent-owned", followed by the repository total. Set `pr-scope: false` to opt out.
 
+### CI gate
+
+```bash
+vouch gate .
+```
+
+Exit code `2` when a configured threshold is exceeded. `total` and `critical` are maximums, `reviewed` is a minimum and requires a review cache. Without thresholds it prints a notice and exits `0`.
+
+In the Action, set `gate: true`. On pull requests the gate runs against added lines, so legacy debt does not block unrelated changes.
+
 A review only counts if it is `APPROVED`, the reviewer is not the PR author, is not a bot, and the pull request was merged. Self-approval and bot approvals are ignored.
 
 This is commit-level evidence, not line-level: one approval covers every commit in the pull request, and a push after approval is not detected. v0.3 (mutation testing) and v0.4 (comprehension checks) tighten this.
@@ -146,6 +161,7 @@ vouch badge  [flags] [path]     write a static SVG badge
 vouch mark   --agent NAME       mark the session as agent-authored
 vouch hook   install|uninstall  install the commit-msg hook
 vouch reviews --github O/R      sync merged, human-approved pull requests
+vouch gate   [flags] [path]     fail when thresholds are exceeded
 vouch version
 ```
 
@@ -206,10 +222,11 @@ steps:
   - uses: actions/checkout@v4
     with:
       fetch-depth: 0
-  - uses: yuan-of-code/vouch@v0.2.1
+  - uses: yuan-of-code/vouch@v0.3.0
     with:
       comment: true
       reviews: true
+      gate: true
 ```
 
 `fetch-depth: 0` is required: with a shallow clone, `git blame` cannot see history and every line looks human. The action prints a warning when it detects one.
@@ -224,9 +241,9 @@ The action builds vouch, prints the summary, uploads `vouch-report.html` as the 
 |---|---|
 | **v0.1** | Ownership census: blame + explicit provenance + HTML heatmap |
 | **v0.2** | Review events: verified coverage from merged, human-approved pull requests |
-| v0.3 | Mutation-test signal: did a test actually lock the behavior? |
-| v0.4 | Comprehension gate: reviewers answer questions generated from the diff, signed per commit |
-| v0.5 | `vouch gate`: fail CI when critical paths exceed a dark-code threshold |
+| **v0.3** | CI gate: thresholds for total, critical paths and reviewed coverage |
+| v0.4 | Mutation-test signal: did a test actually lock the behavior? |
+| v0.5 | Comprehension gate: reviewers answer questions generated from the diff, signed per commit |
 
 ## Design principles
 

@@ -13,14 +13,23 @@ import (
 
 // Config mirrors .vouch.yaml at the repository root.
 type Config struct {
-	Ignore      []string `yaml:"ignore"`
-	Critical    []string `yaml:"critical"`
-	MaxFiles    int      `yaml:"max_files"`
-	MaxFileSize int64    `yaml:"max_file_size"`
-	LogLimit    int      `yaml:"log_limit"`
+	Ignore      []string   `yaml:"ignore"`
+	Critical    []string   `yaml:"critical"`
+	Thresholds  Thresholds `yaml:"thresholds"`
+	MaxFiles    int        `yaml:"max_files"`
+	MaxFileSize int64      `yaml:"max_file_size"`
+	LogLimit    int        `yaml:"log_limit"`
 
 	ignore   []*regexp.Regexp
 	critical []*regexp.Regexp
+}
+
+// Thresholds are optional limits for `vouch gate`. Pointers distinguish
+// "not configured" from a configured zero.
+type Thresholds struct {
+	Total    *float64 `yaml:"total"`
+	Critical *float64 `yaml:"critical"`
+	Reviewed *float64 `yaml:"reviewed"`
 }
 
 // Load reads .vouch.yaml or .vouch.yml from root. A missing file yields an

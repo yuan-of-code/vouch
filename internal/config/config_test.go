@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
 
 func TestGlob(t *testing.T) {
 	c := &Config{
@@ -49,5 +53,22 @@ func TestEmptyConfig(t *testing.T) {
 	}
 	if c.Ignored("anything") || c.IsCritical("anything") {
 		t.Fatal("empty config should match nothing")
+	}
+}
+
+func TestThresholdsYAML(t *testing.T) {
+	var c Config
+	raw := "thresholds:\n  total: 40\n  critical: 0\n"
+	if err := yaml.Unmarshal([]byte(raw), &c); err != nil {
+		t.Fatal(err)
+	}
+	if c.Thresholds.Total == nil || *c.Thresholds.Total != 40 {
+		t.Fatalf("total threshold not parsed: %+v", c.Thresholds.Total)
+	}
+	if c.Thresholds.Critical == nil || *c.Thresholds.Critical != 0 {
+		t.Fatalf("a configured zero must be distinguishable from unset: %+v", c.Thresholds.Critical)
+	}
+	if c.Thresholds.Reviewed != nil {
+		t.Fatalf("reviewed should be unset, got %+v", c.Thresholds.Reviewed)
 	}
 }
